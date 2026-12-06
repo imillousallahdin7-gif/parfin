@@ -16,8 +16,9 @@ interface CatalogProduct {
   description: LocalizedText;
   category: string;
   price: number;
+  oldPrice?: number;
   sizeLabel?: string;
-  sizes: Array<{ id: string; label: string; price: number; inStock: boolean }>;
+  sizes: Array<{ id: string; label: string; price: number; oldPrice?: number; inStock: boolean }>;
   inStock: boolean;
   imageUrl?: string;
   images?: string[];
@@ -251,21 +252,34 @@ async function main() {
       const rawSizes = Array.isArray(data.sizes) ? data.sizes : [];
       const sizes = rawSizes
         .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === 'object'))
-        .map((s, idx) => ({
-          id: typeof s.id === 'string' && s.id ? s.id : `s_${idx}`,
-          label: typeof s.label === 'string' ? s.label : 'Standard',
-          price: typeof s.price === 'number' ? s.price : Number(data.price || 0),
-          inStock: typeof s.inStock === 'boolean' ? s.inStock : true,
-        }));
+        .map((s, idx) => {
+          const itemPrice = typeof s.price === 'number' ? s.price : Number(data.price || 0);
+          const item: { id: string; label: string; price: number; oldPrice?: number; inStock: boolean } = {
+            id: typeof s.id === 'string' && s.id ? s.id : `s_${idx}`,
+            label: typeof s.label === 'string' ? s.label : 'Standard',
+            price: itemPrice,
+            inStock: typeof s.inStock === 'boolean' ? s.inStock : true,
+          };
+          if (typeof s.oldPrice === 'number' && Number.isFinite(s.oldPrice) && s.oldPrice > itemPrice) {
+            item.oldPrice = s.oldPrice;
+          }
+          return item;
+        });
 
       const fallbackPrice = sizes.length > 0 ? sizes[0].price : Number(data.price || 0);
+      const productPrice = typeof data.price === 'number' ? data.price : fallbackPrice;
+      const productOldPrice =
+        typeof data.oldPrice === 'number' && Number.isFinite(data.oldPrice) && data.oldPrice > productPrice
+          ? data.oldPrice
+          : undefined;
 
       products.push({
         id: docSnap.id,
         name: normalizeLocalized(data.name, 'Création'),
         description: normalizeLocalized(data.description, ''),
         category: typeof data.category === 'string' && data.category ? data.category : 'Niche',
-        price: typeof data.price === 'number' ? data.price : fallbackPrice,
+        price: productPrice,
+        ...(productOldPrice !== undefined ? { oldPrice: productOldPrice } : {}),
         sizeLabel:
           typeof data.sizeLabel === 'string' && data.sizeLabel
             ? data.sizeLabel

@@ -48,13 +48,21 @@ interface AdminPanelProps {
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_SECONDS = 60;
 
+interface ProductFormSize {
+  id: string;
+  label: string;
+  price: string;
+  oldPrice: string;
+  inStock: boolean;
+}
+
 interface ProductFormState {
   id?: string;
   nameFr: string;
   category: string;
   descFr: string;
   inStock: boolean;
-  sizes: ProductSize[];
+  sizes: ProductFormSize[];
   imageUrl?: string;
   imageData?: string;
 }
@@ -94,7 +102,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackHome }) => {
     category: 'Niche',
     descFr: '',
     inStock: true,
-    sizes: [{ id: 's1', label: '50 ml', price: 450, inStock: true }],
+    sizes: [{ id: 's1', label: '50 ml', price: '450', oldPrice: '', inStock: true }],
   });
 
   // Settings & Diagnostic tab state
@@ -362,8 +370,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackHome }) => {
       descFr: '',
       inStock: true,
       sizes: [
-        { id: 's_50ml', label: '50 ml', price: 450, inStock: true },
-        { id: 's_100ml', label: '100 ml', price: 750, inStock: true },
+        { id: 's_50ml', label: '50 ml', price: '450', oldPrice: '', inStock: true },
+        { id: 's_100ml', label: '100 ml', price: '750', oldPrice: '', inStock: true },
       ],
     });
     setProductModalOpen(true);
@@ -379,8 +387,33 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackHome }) => {
       inStock: p.inStock,
       sizes:
         p.sizes && p.sizes.length > 0
-          ? p.sizes
-          : [{ id: 'default', label: p.sizeLabel || 'Format standard', price: p.price, inStock: p.inStock }],
+          ? p.sizes.map((s, idx) => {
+              const resolvedOld =
+                typeof s.oldPrice === 'number' && Number.isFinite(s.oldPrice)
+                  ? s.oldPrice
+                  : idx === 0 && typeof p.oldPrice === 'number' && Number.isFinite(p.oldPrice)
+                  ? p.oldPrice
+                  : undefined;
+              return {
+                id: s.id,
+                label: s.label,
+                price: String(s.price),
+                oldPrice: resolvedOld !== undefined ? String(resolvedOld) : '',
+                inStock: s.inStock,
+              };
+            })
+          : [
+              {
+                id: 'default',
+                label: p.sizeLabel || 'Format standard',
+                price: String(p.price),
+                oldPrice:
+                  typeof p.oldPrice === 'number' && Number.isFinite(p.oldPrice)
+                    ? String(p.oldPrice)
+                    : '',
+                inStock: p.inStock,
+              },
+            ],
       imageUrl: p.imageUrl,
       imageData: p.imageData,
     });
@@ -422,17 +455,74 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackHome }) => {
       return;
     }
 
+    const decimalPattern = /^\d+(?:\.\d{1,2})?$/;
+    const normalizedSizes: ProductSize[] = [];
+
+    for (let idx = 0; idx < productForm.sizes.length; idx++) {
+      const s = productForm.sizes[idx];
+      const sizeName = s.label.trim() || `#${idx + 1}`;
+      const rawPrice = s.price.trim().replace(',', '.');
+      if (!rawPrice || !decimalPattern.test(rawPrice)) {
+        setProductFormError(
+          `يرجى إدخال سعر حالي صحيح للحجم "${sizeName}" (يقبل رقمين بعد الفاصلة كحد أقصى).`
+        );
+        return;
+      }
+      const parsedPrice = Number(rawPrice);
+      if (!Number.isFinite(parsedPrice) || parsedPrice < 0 || parsedPrice > 1000000) {
+        setProductFormError(`السعر الحالي للحجم "${sizeName}" غير صالح.`);
+        return;
+      }
+
+      const rawOldPrice = s.oldPrice.trim().replace(',', '.');
+      let parsedOldPrice: number | undefined;
+      if (rawOldPrice !== '') {
+        if (!decimalPattern.test(rawOldPrice)) {
+          setProductFormError(
+            `يرجى إدخال سعر سابق صحيح للحجم "${sizeName}" (يقبل رقمين بعد الفاصلة كحد أقصى).`
+          );
+          return;
+        }
+        parsedOldPrice = Number(rawOldPrice);
+        if (!Number.isFinite(parsedOldPrice) || parsedOldPrice > 1000000) {
+          setProductFormError(`السعر السابق للحجم "${sizeName}" غير صالح.`);
+          return;
+        }
+        if (parsedOldPrice <= parsedPrice) {
+          setProductFormError(
+            productForm.sizes.length > 1
+              ? `السعر السابق للحجم "${sizeName}" يجب أن يكون أكبر من السعر الحالي.`
+              : 'السعر السابق يجب أن يكون أكبر من السعر الحالي.'
+          );
+          return;
+        }
+      }
+
+      const entry: ProductSize = {
+        id: s.id,
+        label: s.label,
+        price: parsedPrice,
+        inStock: s.inStock,
+      };
+      if (parsedOldPrice !== undefined) {
+        entry.oldPrice = parsedOldPrice;
+      }
+      normalizedSizes.push(entry);
+    }
+
     setSavingProduct(true);
     try {
-      const basePrice = productForm.sizes[0]?.price ?? 0;
+      const basePrice = normalizedSizes[0]?.price ?? 0;
+      const baseOldPrice = normalizedSizes[0]?.oldPrice;
       await saveAdminProduct({
         id: productForm.id,
         name: { fr: productForm.nameFr.trim(), ar: '' },
         description: { fr: productForm.descFr.trim(), ar: '' },
         category: productForm.category,
         price: basePrice,
-        sizeLabel: productForm.sizes[0]?.label || 'Format standard',
-        sizes: productForm.sizes,
+        oldPrice: baseOldPrice,
+        sizeLabel: normalizedSizes[0]?.label || 'Format standard',
+        sizes: normalizedSizes,
         inStock: productForm.inStock,
         imageUrl: productForm.imageUrl,
         imageData: productForm.imageData,
@@ -1222,7 +1312,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackHome }) => {
                           {
                             id: `s_${Date.now()}`,
                             label: '100 ml / Unité',
-                            price: 450,
+                            price: '450',
+                            oldPrice: '',
                             inStock: true,
                           },
                         ],
@@ -1234,49 +1325,100 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackHome }) => {
                   </button>
                 </div>
 
+                <div className="hidden sm:grid grid-cols-12 gap-2 px-2.5 mb-1 text-[11px] text-[#8C857B]">
+                  <span className="col-span-3">الحجم</span>
+                  <span className="col-span-3">السعر الحالي (MAD)</span>
+                  <span className="col-span-3">السعر السابق (اختياري)</span>
+                  <span className="col-span-2">الحالة</span>
+                  <span className="col-span-1" />
+                </div>
+
                 <div className="space-y-2">
                   {productForm.sizes.map((size, idx) => (
                     <div
                       key={size.id}
                       className="grid grid-cols-12 gap-2 items-center bg-[#F6F1E7] p-2.5 border border-[#DDD3BE]"
                     >
-                      <input
-                        type="text"
-                        dir="ltr"
-                        lang="en"
-                        translate="no"
-                        required
-                        value={size.label}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setProductForm((f) => ({
-                            ...f,
-                            sizes: f.sizes.map((s, i) => (i === idx ? { ...s, label: val } : s)),
-                          }));
-                        }}
-                        placeholder="Ex. 50 ml / 100 ml / Unité"
-                        className="notranslate col-span-5 min-h-[38px] px-2.5 bg-[#FDFCFA] border border-[#DDD3BE] text-xs"
-                      />
-                      <input
-                        type="number"
-                        dir="ltr"
-                        lang="en"
-                        translate="no"
-                        inputMode="numeric"
-                        min="0"
-                        required
-                        value={size.price}
-                        onChange={(e) => {
-                          const val = Number(e.target.value);
-                          setProductForm((f) => ({
-                            ...f,
-                            sizes: f.sizes.map((s, i) => (i === idx ? { ...s, price: val } : s)),
-                          }));
-                        }}
-                        placeholder="السعر MAD"
-                        className="notranslate col-span-3 min-h-[38px] px-2.5 bg-[#FDFCFA] border border-[#DDD3BE] text-xs tabular-nums"
-                      />
-                      <label className="col-span-3 flex items-center gap-1.5 text-[11px] cursor-pointer">
+                      <div className="col-span-12 sm:col-span-3">
+                        <label className="block sm:hidden text-[11px] text-[#8C857B] mb-1">
+                          الحجم
+                        </label>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          lang="en"
+                          translate="no"
+                          required
+                          value={size.label}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setProductForm((f) => ({
+                              ...f,
+                              sizes: f.sizes.map((s, i) => (i === idx ? { ...s, label: val } : s)),
+                            }));
+                          }}
+                          placeholder="Ex. 50 ml / 100 ml / Unité"
+                          className="notranslate w-full min-h-[38px] px-2.5 bg-[#FDFCFA] border border-[#DDD3BE] text-xs"
+                        />
+                      </div>
+                      <div className="col-span-6 sm:col-span-3">
+                        <label className="block sm:hidden text-[11px] text-[#8C857B] mb-1">
+                          السعر الحالي (MAD)
+                        </label>
+                        <input
+                          type="number"
+                          dir="ltr"
+                          lang="en"
+                          translate="no"
+                          inputMode="decimal"
+                          min="0"
+                          max="1000000"
+                          step="0.01"
+                          required
+                          value={size.price}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (productFormError) setProductFormError(null);
+                            setProductForm((f) => ({
+                              ...f,
+                              sizes: f.sizes.map((s, i) => (i === idx ? { ...s, price: val } : s)),
+                            }));
+                          }}
+                          placeholder="السعر MAD"
+                          aria-label="السعر الحالي"
+                          className="notranslate w-full min-h-[38px] px-2.5 bg-[#FDFCFA] border border-[#DDD3BE] text-xs tabular-nums"
+                        />
+                      </div>
+                      <div className="col-span-6 sm:col-span-3">
+                        <label className="block sm:hidden text-[11px] text-[#8C857B] mb-1">
+                          السعر السابق (اختياري)
+                        </label>
+                        <input
+                          type="number"
+                          dir="ltr"
+                          lang="en"
+                          translate="no"
+                          inputMode="decimal"
+                          min="0"
+                          max="1000000"
+                          step="0.01"
+                          value={size.oldPrice}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (productFormError) setProductFormError(null);
+                            setProductForm((f) => ({
+                              ...f,
+                              sizes: f.sizes.map((s, i) =>
+                                i === idx ? { ...s, oldPrice: val } : s
+                              ),
+                            }));
+                          }}
+                          placeholder="السعر السابق (اختياري)"
+                          aria-label="السعر السابق"
+                          className="notranslate w-full min-h-[38px] px-2.5 bg-[#FDFCFA] border border-[#DDD3BE] text-xs tabular-nums"
+                        />
+                      </div>
+                      <label className="col-span-10 sm:col-span-2 flex items-center gap-1.5 text-[11px] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={size.inStock}
@@ -1303,7 +1445,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackHome }) => {
                           }))
                         }
                         aria-label="حذف هذا الحجم"
-                        className="col-span-1 flex items-center justify-center text-[#8C857B] hover:text-red-700 disabled:opacity-30"
+                        className="col-span-2 sm:col-span-1 flex items-center justify-center text-[#8C857B] hover:text-red-700 disabled:opacity-30"
                       >
                         <X className="w-4 h-4" />
                       </button>

@@ -1,11 +1,17 @@
 import { CartItem, STORE_IDENTITY } from '../types/catalog';
 
 /**
- * Formats a number with French thousand spacing and strict Latin digits, e.g. "1 200".
+ * Formats a number with French thousand spacing and strict Latin digits, e.g. "1 200" or "183.99".
  */
 export function formatLatinNumber(amount: number): string {
-  const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
-  return safe.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  const safe = Number.isFinite(amount)
+    ? Math.round((amount + Number.EPSILON) * 100) / 100
+    : 0;
+  if (Number.isInteger(safe)) {
+    return safe.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  }
+  const [intPart, decPart] = safe.toFixed(2).split('.');
+  return `${intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}.${decPart}`;
 }
 
 /**

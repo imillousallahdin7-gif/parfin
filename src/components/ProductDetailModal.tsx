@@ -45,6 +45,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         id: 'default',
         label: product.sizeLabel || (isAr ? 'الحجم القياسي' : 'Format standard'),
         price: product.price,
+        oldPrice: product.oldPrice,
         inStock: product.inStock,
       },
     ];
@@ -80,6 +81,15 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   if (!product) return null;
 
   const selectedSize = sizes.find((s) => s.id === selectedSizeId) || sizes[0];
+  const displayPrice = selectedSize ? selectedSize.price : product.price;
+  const displayOldPrice = selectedSize
+    ? (selectedSize.oldPrice ??
+        (selectedSize === product.sizes?.[0] ? product.oldPrice : undefined))
+    : product.oldPrice;
+  const hasValidOldPrice =
+    typeof displayOldPrice === 'number' &&
+    Number.isFinite(displayOldPrice) &&
+    displayOldPrice > displayPrice;
   const isAvailable = product.inStock && selectedSize?.inStock;
   const title = getProductTitle(product, lang);
   const description = getProductDescription(product, lang);
@@ -169,9 +179,20 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               </h2>
 
               <div className="mt-4 pb-4 border-b border-[#DDD3BE] flex items-center justify-between gap-4">
-                <span className="text-2xl font-semibold text-[#0B0A08]">
-                  <LatinPrice amount={selectedSize ? selectedSize.price : product.price} />
-                </span>
+                {hasValidOldPrice ? (
+                  <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 min-w-0">
+                    <span className="text-base text-[#6B655E] line-through font-normal">
+                      <LatinPrice amount={displayOldPrice} />
+                    </span>
+                    <span className="text-2xl font-bold text-[#0B0A08]">
+                      <LatinPrice amount={displayPrice} />
+                    </span>
+                  </div>
+                ) : (
+                  <span className="text-2xl font-semibold text-[#0B0A08]">
+                    <LatinPrice amount={displayPrice} />
+                  </span>
+                )}
                 <span
                   className={`rounded-full px-3 py-1 text-[11px] font-medium ${
                     isAr ? '' : 'uppercase tracking-[0.12em]'

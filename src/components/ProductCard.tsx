@@ -22,6 +22,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const firstAvailableSize =
     product.sizes?.find((s) => s.inStock) || product.sizes?.[0];
   const displayPrice = firstAvailableSize ? firstAvailableSize.price : product.price;
+  const displayOldPrice = firstAvailableSize
+    ? (firstAvailableSize.oldPrice ??
+        (firstAvailableSize === product.sizes?.[0] ? product.oldPrice : undefined))
+    : product.oldPrice;
+  const hasValidOldPrice =
+    typeof displayOldPrice === 'number' &&
+    Number.isFinite(displayOldPrice) &&
+    displayOldPrice > displayPrice;
   const displaySize =
     firstAvailableSize?.label ||
     product.sizeLabel ||
@@ -69,9 +77,20 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         </p>
 
         <div className="mt-3 mb-4 flex items-center justify-between gap-2 pt-2.5 border-t border-[#E5DFD5]/80">
-          <span className="text-sm sm:text-[15px] font-semibold text-[#111111]">
-            <LatinPrice amount={displayPrice} />
-          </span>
+          {hasValidOldPrice ? (
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
+              <span className="text-xs text-[#6B655E] line-through font-normal">
+                <LatinPrice amount={displayOldPrice} />
+              </span>
+              <span className="text-sm sm:text-[15px] font-bold text-[#111111]">
+                <LatinPrice amount={displayPrice} />
+              </span>
+            </div>
+          ) : (
+            <span className="text-sm sm:text-[15px] font-semibold text-[#111111]">
+              <LatinPrice amount={displayPrice} />
+            </span>
+          )}
           <span
             translate="no"
             className="notranslate text-[11px] uppercase tracking-[0.08em] text-[#8A6D3B] font-medium whitespace-nowrap truncate max-w-[115px]"

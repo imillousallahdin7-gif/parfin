@@ -71,19 +71,21 @@ service cloud.firestore {
     // =========================================================
     function isValidProduct(data) {
       return data.keys().hasAll(['name', 'description', 'category', 'price', 'sizes', 'inStock', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['name', 'description', 'category', 'price', 'sizeLabel', 'sizes', 'inStock', 'imageData', 'imageUrl', 'images', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'description', 'category', 'price', 'oldPrice', 'sizeLabel', 'sizes', 'inStock', 'imageData', 'imageUrl', 'images', 'createdAt', 'updatedAt'])
         && isValidLocalizedMap(data.name, 1, 160, 160)
         && isValidLocalizedMap(data.description, 0, 2000, 2000)
         && data.category is string && data.category.size() >= 1 && data.category.size() <= 64
         && data.price is number && data.price >= 0 && data.price <= 1000000
+        && (!('oldPrice' in data) || (data.oldPrice is number && data.oldPrice > data.price && data.oldPrice <= 1000000))
         && (!('sizeLabel' in data) || (data.sizeLabel is string && data.sizeLabel.size() <= 40))
         && data.sizes is list && data.sizes.size() >= 1 && data.sizes.size() <= 20
         && data.sizes[0] is map
         && data.sizes[0].keys().hasAll(['id', 'label', 'price', 'inStock'])
-        && data.sizes[0].keys().hasOnly(['id', 'label', 'price', 'inStock'])
+        && data.sizes[0].keys().hasOnly(['id', 'label', 'price', 'oldPrice', 'inStock'])
         && data.sizes[0].id is string && data.sizes[0].id.size() >= 1 && data.sizes[0].id.size() <= 64
         && data.sizes[0].label is string && data.sizes[0].label.size() >= 1 && data.sizes[0].label.size() <= 40
         && data.sizes[0].price is number && data.sizes[0].price >= 0 && data.sizes[0].price <= 1000000
+        && (!('oldPrice' in data.sizes[0]) || (data.sizes[0].oldPrice is number && data.sizes[0].oldPrice > data.sizes[0].price && data.sizes[0].oldPrice <= 1000000))
         && data.sizes[0].inStock is bool
         && data.inStock is bool
         && isValidOptionalImageData(data)
@@ -163,7 +165,7 @@ service cloud.firestore {
         && isValidProduct(incoming())
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'category', 'price', 'sizeLabel', 'sizes', 'inStock', 'imageData', 'imageUrl', 'images', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'category', 'price', 'oldPrice', 'sizeLabel', 'sizes', 'inStock', 'imageData', 'imageUrl', 'images', 'updatedAt']);
       allow delete: if isValidId(productId) && isAdmin();
     }
 

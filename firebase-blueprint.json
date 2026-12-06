@@ -23,6 +23,10 @@
           "type": "number",
           "description": "Default display price in MAD"
         },
+        "oldPrice": {
+          "type": "number",
+          "description": "Optional previous price in MAD (must be strictly greater than price when present)"
+        },
         "sizeLabel": {
           "type": "string",
           "maxLength": 40,

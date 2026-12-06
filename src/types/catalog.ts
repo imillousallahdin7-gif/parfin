@@ -7,6 +7,7 @@ export interface ProductSize {
   id: string;
   label: string;
   price: number;
+  oldPrice?: number;
   inStock: boolean;
 }
 
@@ -16,6 +17,7 @@ export interface Product {
   description: LocalizedText;
   category: string;
   price: number;
+  oldPrice?: number;
   sizeLabel?: string;
   sizes: ProductSize[];
   inStock: boolean;

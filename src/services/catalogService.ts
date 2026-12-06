@@ -268,6 +268,10 @@ export async function subscribePublicCatalog(
           description: (data.description as Product['description']) || { fr: '', ar: '' },
           category: String(data.category || 'Niche'),
           price: Number(data.price || 0),
+          oldPrice:
+            typeof data.oldPrice === 'number' && Number.isFinite(data.oldPrice)
+              ? data.oldPrice
+              : undefined,
           sizeLabel: typeof data.sizeLabel === 'string' ? data.sizeLabel : undefined,
           sizes: Array.isArray(data.sizes) ? (data.sizes as Product['sizes']) : [],
           inStock: typeof data.inStock === 'boolean' ? data.inStock : true,
@@ -558,6 +562,10 @@ export async function subscribeAdminProducts(
           description: (data.description as Product['description']) || { fr: '', ar: '' },
           category: String(data.category || 'Niche'),
           price: Number(data.price || 0),
+          oldPrice:
+            typeof data.oldPrice === 'number' && Number.isFinite(data.oldPrice)
+              ? data.oldPrice
+              : undefined,
           sizeLabel: typeof data.sizeLabel === 'string' ? data.sizeLabel : undefined,
           sizes: Array.isArray(data.sizes) ? (data.sizes as Product['sizes']) : [],
           inStock: Boolean(data.inStock),
@@ -592,17 +600,43 @@ export async function saveAdminProduct(
   const id = rawId.slice(0, 128);
   const ref = doc(db, 'products', id);
 
-  const sanitizedSizes = (product.sizes || []).slice(0, 20).map((s, idx) => ({
-    id: (s.id || `size_${idx + 1}`).trim().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64) || `size_${idx + 1}`,
-    label: s.label.trim().slice(0, 40) || 'Format standard',
-    price: Math.min(1000000, Math.max(0, Number(s.price) || 0)),
-    inStock: Boolean(s.inStock),
-  }));
+  const roundPrice = (val: number): number =>
+    Math.min(1000000, Math.max(0, Math.round((val + Number.EPSILON) * 100) / 100));
 
+  const sanitizedSizes = (product.sizes || []).slice(0, 20).map((s, idx) => {
+    const cleanPrice = roundPrice(Number.isFinite(Number(s.price)) ? Number(s.price) : 0);
+    const entry: Product['sizes'][number] = {
+      id: (s.id || `size_${idx + 1}`).trim().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64) || `size_${idx + 1}`,
+      label: s.label.trim().slice(0, 40) || 'Format standard',
+      price: cleanPrice,
+      inStock: Boolean(s.inStock),
+    };
+    if (typeof s.oldPrice === 'number' && Number.isFinite(s.oldPrice)) {
+      const cleanOldPrice = roundPrice(s.oldPrice);
+      if (cleanOldPrice > cleanPrice) {
+        entry.oldPrice = cleanOldPrice;
+      }
+    }
+    return entry;
+  });
+
+  const fallbackBasePrice = roundPrice(Number.isFinite(Number(product.price)) ? Number(product.price) : 0);
   const safeSizes =
     sanitizedSizes.length > 0
       ? sanitizedSizes
-      : [{ id: 'default', label: 'Format standard', price: Math.min(1000000, Math.max(0, Number(product.price) || 0)), inStock: Boolean(product.inStock) }];
+      : [{ id: 'default', label: 'Format standard', price: fallbackBasePrice, inStock: Boolean(product.inStock) }];
+
+  const resolvedPrice =
+    Number.isFinite(Number(product.price)) ? fallbackBasePrice : (safeSizes[0]?.price ?? 0);
+
+  const rawTopOldPrice =
+    typeof product.oldPrice === 'number' && Number.isFinite(product.oldPrice)
+      ? roundPrice(product.oldPrice)
+      : safeSizes[0]?.oldPrice;
+  const resolvedOldPrice =
+    typeof rawTopOldPrice === 'number' && rawTopOldPrice > resolvedPrice
+      ? rawTopOldPrice
+      : undefined;
 
   const payload: Record<string, unknown> = {
     name: {
@@ -614,12 +648,16 @@ export async function saveAdminProduct(
       ar: (product.description.ar || '').trim().slice(0, 2000),
     },
     category: product.category.trim().slice(0, 64) || 'Niche',
-    price: Math.min(1000000, Math.max(0, Number(product.price) || (safeSizes[0]?.price ?? 0))),
+    price: resolvedPrice,
     sizeLabel: (product.sizeLabel || safeSizes[0]?.label || 'Format standard').trim().slice(0, 40),
     sizes: safeSizes,
     inStock: Boolean(product.inStock),
     updatedAt: serverTimestamp(),
   };
+
+  if (resolvedOldPrice !== undefined) {
+    payload.oldPrice = resolvedOldPrice;
+  }
 
   if (product.imageData !== undefined && product.imageData !== '') {
     payload.imageData = product.imageData.slice(0, 600000);
@@ -633,6 +671,9 @@ export async function saveAdminProduct(
     const isExistingEdit = Boolean(product.id?.trim());
     if (isExistingEdit) {
       const updatePayload: Record<string, unknown> = { ...payload };
+      if (resolvedOldPrice === undefined) {
+        updatePayload.oldPrice = deleteField();
+      }
       if (product.imageUrl === '') {
         updatePayload.imageUrl = deleteField();
       }
