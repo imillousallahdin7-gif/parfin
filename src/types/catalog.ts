@@ -113,7 +113,7 @@ export const BASE_CATEGORIES = [
   'Cosmétiques',
   'Soins Visage',
   'Soins Corps',
-  'Maquillage',
+  'Soins Cheveux',
   'Française',
   'Arabe',
   'Niche',

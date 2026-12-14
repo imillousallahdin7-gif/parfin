@@ -62,11 +62,8 @@ export const ProductGridSection: React.FC<ProductGridSectionProps> = ({
         merged.push(trimmed);
       }
     }
-    if (id === 'collection') {
-      return merged.filter((cat) => normalizeText(cat) !== 'maquillage');
-    }
     return merged;
-  }, [customCategories, id]);
+  }, [customCategories]);
 
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = { Tout: products.length };

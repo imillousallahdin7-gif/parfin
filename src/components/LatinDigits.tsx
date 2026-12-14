@@ -28,10 +28,10 @@ export const LatinPrice: React.FC<LatinPriceProps> = ({
   const label = currencyLabel ?? (isAr ? 'درهم مغربي' : 'MAD');
 
   return (
-    <span className={`tabular-nums whitespace-nowrap inline-flex items-baseline gap-1 ${className}`}>
+    <span className={`tabular-nums whitespace-nowrap ${className}`}>
       <span translate="no" dir="ltr" lang="en" className="notranslate">
         {formatLatinNumber(amount)}
-      </span>
+      </span>{' '}
       <span>{label}</span>
     </span>
   );

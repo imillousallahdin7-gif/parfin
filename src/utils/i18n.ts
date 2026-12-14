@@ -7,7 +7,7 @@ const CATEGORY_AR_MAP: Record<string, string> = {
   cosmetiques: 'مستحضرات التجميل',
   'soins visage': 'العناية بالوجه',
   'soins corps': 'العناية بالجسم',
-  maquillage: 'المكياج',
+  'soins cheveux': 'منتجات العناية بالشعر',
   francaise: 'عطور فرنسية',
   arabe: 'عطور شرقية',
   niche: 'عطور النيش',

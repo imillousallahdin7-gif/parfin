@@ -79,7 +79,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         <div className="mt-3 mb-4 flex items-center justify-between gap-2 pt-2.5 border-t border-[#E5DFD5]/80">
           {hasValidOldPrice ? (
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
-              <span className="text-xs text-[#6B655E] line-through font-normal">
+              <span className="text-xs text-red-600 line-through decoration-red-600 decoration-[1.5px] font-normal">
                 <LatinPrice amount={displayOldPrice} />
               </span>
               <span className="text-sm sm:text-[15px] font-bold text-[#111111]">

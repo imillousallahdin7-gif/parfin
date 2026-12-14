@@ -181,7 +181,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               <div className="mt-4 pb-4 border-b border-[#DDD3BE] flex items-center justify-between gap-4">
                 {hasValidOldPrice ? (
                   <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 min-w-0">
-                    <span className="text-base text-[#6B655E] line-through font-normal">
+                    <span className="text-base text-red-600 line-through decoration-red-600 decoration-[1.5px] font-normal">
                       <LatinPrice amount={displayOldPrice} />
                     </span>
                     <span className="text-2xl font-bold text-[#0B0A08]">
